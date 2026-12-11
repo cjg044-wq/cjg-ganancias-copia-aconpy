@@ -42,3 +42,13 @@ Copiar `config.ejemplo.json` como `config.json` (no se sube al repositorio: tien
 Si un mes no entra, el programa avisa y no carga nada.
 
 En el ACTUAL (formato Holistor), si la última fila tiene el punto de venta cargado a mano, las filas nuevas llevan la fórmula estándar de punto de venta.
+
+## Ingreso automático a Aconpy
+
+Una sola vez, en la terminal de Windows (no desde una sesión de Claude):
+
+    python guardar_clave_aconpy.py
+
+Pide el mail y la clave (la clave no se ve al escribir) y los guarda en el Administrador de credenciales
+de Windows como «EstudioCJG Aconpy». Desde ahí la descarga ingresa sola; si falla (clave cambiada o un paso
+extra), abre la ventana para ingresar a mano. Para borrarla: `python guardar_clave_aconpy.py --borrar`.

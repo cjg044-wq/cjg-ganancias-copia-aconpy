@@ -4,7 +4,9 @@ Descarga de Aconpy el Libro IVA discriminado (ventas y compras) de los clientes 
 Cómo funciona:
 1. Abre un Chrome con perfil propio (queda guardado en config "perfil_navegador"),
    así la sesión de Aconpy se recuerda entre corridas. Si no hay sesión, espera
-   a que ingreses con tu usuario y clave en esa ventana (el script no guarda claves).
+   a que ingreses con tu usuario y clave en esa ventana. Si guardaste el usuario y la
+   clave con `guardar_clave_aconpy.py` (quedan en el Administrador de credenciales de
+   Windows, «EstudioCJG Aconpy»), ingresa solo.
 2. Lee de "Mis clientes" la relación CUIT -> ID interno de Aconpy y el token de la sesión.
 3. Baja cada libro con la misma URL que usa el botón "Exportar excel"
    (excel/facturas_discriminadas, tfac_id 2 = ventas, 1 = compras).
@@ -28,6 +30,37 @@ def mes_anterior():
     return hoy.strftime("%Y%m")
 
 
+SERVICIO = "EstudioCJG Aconpy"
+
+
+def _credenciales():
+    """(mail, clave) del Administrador de credenciales de Windows, o None."""
+    try:
+        import keyring
+        mail = keyring.get_password(SERVICIO, "__usuario__")
+        clave = keyring.get_password(SERVICIO, mail) if mail else None
+        return (mail, clave) if mail and clave else None
+    except Exception:
+        return None
+
+
+def _ingresar_solo(page, log):
+    cred = _credenciales()
+    if not cred:
+        return False
+    log("Ingresando a Aconpy con el usuario guardado...")
+    try:
+        page.goto("https://www.aconpy.com/clientes")
+        page.fill("input[name=email]", cred[0])
+        page.fill("input[name=password]", cred[1])
+        page.click("button[type=submit]:has-text('Ingresar')")
+        page.wait_for_url(re.compile(r"app\.aconpy\.com"), timeout=60_000)
+        return True
+    except Exception:
+        log("No se pudo ingresar solo (¿cambió la clave o pide un paso extra?).")
+        return False
+
+
 def _logueado(page):
     return "app.aconpy.com" in page.url and page.evaluate("typeof token_admin !== 'undefined' && !!token_admin")
 
@@ -42,9 +75,11 @@ def descargar(cfg, desde, hasta, cuits=None, log=print, headless=False):
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
         page.goto(f"{APP}/index.php?panel=usuario_contador_list&items_por_pagina=500")
         if not _logueado(page):
-            log("Iniciá sesión en Aconpy en la ventana que se abrió (tenés 5 minutos)...")
-            page.goto("https://www.aconpy.com/clientes")
-            page.wait_for_url(re.compile(r"app\.aconpy\.com"), timeout=300_000)
+            if not _ingresar_solo(page, log):
+                log("Iniciá sesión en Aconpy en la ventana que se abrió (tenés 5 minutos)...")
+                if "aconpy.com/clientes" not in page.url:
+                    page.goto("https://www.aconpy.com/clientes")
+                page.wait_for_url(re.compile(r"app\.aconpy\.com"), timeout=300_000)
             page.goto(f"{APP}/index.php?panel=usuario_contador_list&items_por_pagina=500")
             if not _logueado(page):
                 raise RuntimeError("No se pudo confirmar la sesión de Aconpy.")
