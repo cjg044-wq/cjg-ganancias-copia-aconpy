@@ -1,0 +1,19 @@
+{
+  "carpeta_descargas": "Descargas",
+  "carpeta_backups": "Backups",
+  "perfil_navegador": "",
+  "_nota": "Rutas relativas = dentro de la carpeta de esta herramienta. perfil_navegador vacío = se guarda en la compu (no en Drive).",
+  "clientes": {
+    "20123456789": {
+      "nombre": "PEREZ JUAN",
+      "nombre_aconpy": "PEREZ JUAN",
+      "excel": "G:\\...\\Clientes Actuales\\PEREZ JUAN\\GANANCIAS\\2026\\GANANCIAS 26 PEREZ - ACONPY.xlsx",
+      "holistor": {
+        "excel": "G:\\...\\Clientes Actuales\\PEREZ JUAN\\GANANCIAS\\2026\\GANANCIAS 26 PEREZ - ACTUAL.xlsx",
+        "hoja_ventas": "Ventas",
+        "hoja_compras": "Compras"
+      },
+      "filas_aconpy": 1500
+    }
+  }
+}

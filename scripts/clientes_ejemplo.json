@@ -1,0 +1,15 @@
+{
+ "PEREZ": {
+  "src": "/home/claude/aconpy/PEREZ.xlsx",
+  "src_name": "GANANCIAS 26 PEREZ - ACTUAL.xlsx",
+  "hoja": "PEREZ",
+  "renombrar_hoja": "Ganancias",
+  "nombre_fix": "PEREZ JUAN",
+  "cuit_fix": "20123456789",
+  "farmacia": false,
+  "filas_aconpy": 1500,
+  "pagos": {"anticipos": 0, "saldo_favor": 0, "fuente": "F.711 2025 (...)",
+            "nota_ant": "Sin anticipos: ...", "nota_saldo": "Sin saldo a favor en la DDJJ anterior."},
+  "out": "/mnt/user-data/outputs/aconpy/GANANCIAS 26 PEREZ - ACONPY.xlsx"
+ }
+}

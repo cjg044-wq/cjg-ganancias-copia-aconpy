@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+clientes.json
+automatizacion/config.json
+automatizacion/Descargas/
+automatizacion/Backups/
+*.xlsx
+!assets/plantilla_aconpy.xlsx
+~$*
