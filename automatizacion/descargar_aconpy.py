@@ -84,8 +84,25 @@ def descargar(cfg, desde, hasta, cuits=None, log=print, headless=False):
             if not _logueado(page):
                 raise RuntimeError("No se pudo confirmar la sesión de Aconpy.")
         token = page.evaluate("token_admin")
-        ids = dict(page.evaluate(
-            "[...document.querySelectorAll('tr[id^=\"tr_\"]')].map(r=>[r.cells[0].innerText.trim().replace(/\\D/g,''), r.id.slice(3)])"))
+        try:
+            page.wait_for_load_state("networkidle", timeout=30_000)
+            page.wait_for_selector('[id^="tr_"]', timeout=30_000)
+        except Exception:
+            pass
+        # cada fila de "Mis clientes" tiene id tr_<id interno>; el CUIT se busca en el texto de la fila
+        pares = page.evaluate(
+            """[...document.querySelectorAll('[id^="tr_"]')].map(r => {
+                   const t = (r.innerText || '').replace(/(\\d)[-.](?=\\d)/g, '$1');
+                   const m = t.match(/\\b(\\d{11})\\b/);
+                   return m ? [m[1], r.id.slice(3)] : null;
+               }).filter(Boolean)""")
+        ids = {}
+        for c, i in pares:
+            ids.setdefault(c, i)
+        if not ids:
+            dbg = destino / "aconpy_mis_clientes_debug.html"
+            dbg.write_text(page.content(), encoding="utf-8")
+            raise RuntimeError(f"No encontré la lista de clientes en Aconpy. Guardé la página en {dbg} para revisarla.")
         log(f"Sesión OK. {len(ids)} clientes en Aconpy.")
         for cuit in cuits:
             nombre = cfg["clientes"].get(cuit, {}).get("nombre", cuit)
