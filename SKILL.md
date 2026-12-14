@@ -26,7 +26,7 @@ Es el proceso que se aplicó en dic-2026 a los clientes de Ganancias persona hum
 
 | Hoja | Contenido |
 |---|---|
-| Ventas Aconpy / Compras Aconpy | Libro IVA discriminado pegado desde la fila 3, con columnas auxiliares ocultas, controles en rojo y contador de errores. En Compras, la col. A es el mes contable |
+| Ventas Aconpy / Compras Aconpy | Libro IVA discriminado pegado desde la fila 3, con columnas auxiliares ocultas, controles en rojo y contador de errores. En Compras, la col. A es el mes contable. Comprobantes B y C de compras: todo el importe va como neto y sin crédito fiscal (igual que en Holistor); RE y LQ conservan el nombre de Aconpy |
 | Ventas Hol / Compras Hol | Las de Holistor renombradas. Se recortan, las fórmulas auxiliares quedan sin errores y los valores cargados a mano se respetan |
 | Resúmenes | Cada SUMIFS de IVA-IIBB-CEI, Clasif Prov y Ganancias suma Holistor + Aconpy |
 | Datos | Parámetros 2026 (GNI, cargas, deducción especial, topes, escala art. 94; fuente ARCA). Cargas de familia en A32:B39. Deducción especial con **F17 = SI/NO** (SI por defecto); E17 informa los meses de autónomos/caja cargados |

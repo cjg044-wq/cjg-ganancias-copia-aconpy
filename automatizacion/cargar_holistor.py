@@ -65,8 +65,14 @@ def filas_compras(lib, ancho_pv=5):
         (fecha, tipo, num, razon, cond, cuit, n21, i21, n105, i105, n27, i27, on, oi,
          piva, piibb, impint, pgan, potras, nge, total) = r[:21]
         cp, letra = _cpbte(tipo); pv, nro, e = _nro(num, ancho_pv)
-        partes = [(_n(a), _n(b)) for a, b in ((n21, i21), (n105, i105), (n27, i27), (on, oi)) if _n(a) or _n(b)] or [(0.0, 0.0)]
-        k = _n(nge) + _n(impint); m = _n(piva) + _n(piibb) + _n(pgan) + _n(potras)
+        m = _n(piva) + _n(piibb) + _n(pgan) + _n(potras)
+        if letra in ("B", "C"):
+            # B y C: sin crédito fiscal, todo el importe va como neto (igual que en Holistor)
+            partes = [(sum(_n(x) for x in (n21, i21, n105, i105, n27, i27, on, oi, nge)), 0.0)]
+            k = _n(impint)
+        else:
+            partes = [(_n(a), _n(b)) for a, b in ((n21, i21), (n105, i105), (n27, i27), (on, oi)) if _n(a) or _n(b)] or [(0.0, 0.0)]
+            k = _n(nge) + _n(impint)
         for i, (neto, iva) in enumerate(partes):
             kk, mm = (k, m) if i == 0 else (0.0, 0.0)
             out.append([mes, fecha.strftime("%d/%m/%Y"), cp, letra, e, razon, _cuit(cuit), round(neto, 2), round(iva, 2), 0,
