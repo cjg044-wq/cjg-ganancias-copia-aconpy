@@ -21,13 +21,20 @@ def _cpbte(tipo):
     return CPBTE.get(t[:2], t[:-2].strip() if len(t) > 2 else t), t[-1]
 
 
-def _nro(num):
+def _txt(v):
+    """Texto de una celda; Excel (xlwings) devuelve los números como float (33708400659.0)."""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return "" if v is None else str(v)
+
+
+def _nro(num, ancho_pv=5):
     pv, nro = [int(re.sub(r"\D", "", x)) for x in str(num).split("-")]
-    return pv, nro, f"{pv:05d}{nro:08d}"
+    return pv, nro, f"{pv:0{ancho_pv}d}{nro:08d}"
 
 
 def _cuit(c):
-    d = re.sub(r"\D", "", str(c or ""))
+    d = re.sub(r"\D", "", _txt(c))
     return d.zfill(11) if d else ""
 
 
@@ -38,12 +45,12 @@ def _n(v):
         return 0.0
 
 
-def filas_ventas(lib):
+def filas_ventas(lib, ancho_pv=5):
     out = []
     for r in lib["filas"]:
         (fecha, tipo, num, razon, cond, cuit, n21, i21, n105, i105, n27, i27, on, oi,
          piva, piibb, impint, pgan, potras, nge, total) = r[:21]
-        cp, letra = _cpbte(tipo); pv, nro, d = _nro(num)
+        cp, letra = _cpbte(tipo); pv, nro, d = _nro(num, ancho_pv)
         neto = _n(n21) + _n(n105) + _n(n27) + _n(on); iva = _n(i21) + _n(i105) + _n(i27) + _n(oi)
         perc = _n(piva) + _n(piibb) + _n(impint) + _n(pgan) + _n(potras)
         out.append([fecha.strftime("%d/%m/%Y"), cp, letra, d, razon, _cuit(cuit), round(neto, 2),
@@ -51,13 +58,13 @@ def filas_ventas(lib):
     return out
 
 
-def filas_compras(lib):
+def filas_compras(lib, ancho_pv=5):
     mes = datetime.datetime(lib["desde"].year, lib["desde"].month, 1)
     out = []
     for r in lib["filas"]:
         (fecha, tipo, num, razon, cond, cuit, n21, i21, n105, i105, n27, i27, on, oi,
          piva, piibb, impint, pgan, potras, nge, total) = r[:21]
-        cp, letra = _cpbte(tipo); pv, nro, e = _nro(num)
+        cp, letra = _cpbte(tipo); pv, nro, e = _nro(num, ancho_pv)
         partes = [(_n(a), _n(b)) for a, b in ((n21, i21), (n105, i105), (n27, i27), (on, oi)) if _n(a) or _n(b)] or [(0.0, 0.0)]
         k = _n(nge) + _n(impint); m = _n(piva) + _n(piibb) + _n(pgan) + _n(potras)
         for i, (neto, iva) in enumerate(partes):
@@ -68,7 +75,7 @@ def filas_compras(lib):
 
 
 def _pv_nro(txt):
-    d = re.sub(r"\D", "", str(txt or ""))
+    d = re.sub(r"\D", "", _txt(txt))
     if len(d) < 9: return None
     return int(d[:-8]), int(d[-8:])
 
@@ -108,14 +115,19 @@ def cargar_holistor(libs, conf, cfg, log=print, max_fila=40000):
         d = DEF[lib["tipo"]]
         hoja = conf.get(f"hoja_{lib['tipo']}", d["hoja"])
         filas = wb.leer(hoja, d["fila1"], 1, max_fila - d["fila1"] + 1, d["ncols"])
-        ult = d["fila1"] - 1; claves = set()
+        ult = d["fila1"] - 1; claves = set(); ancho_pv = 5
+        col_nro = 3 if lib["tipo"] == "ventas" else 4
         for i, row in enumerate(filas):
             if any(v not in (None, "") for v in row[:5]):
                 ult = d["fila1"] + i
                 k = d["clave"](row)
                 if k: claves.add(k)
+                dig = re.sub(r"\D", "", _txt(row[col_nro]))
+                if len(dig) in (12, 13):      # mismo ancho de punto de venta que lo ya cargado (4 o 5 dígitos)
+                    ancho_pv = len(dig) - 8
+        armadas = d["armar"](lib, ancho_pv)
         nuevas = []
-        for row in d["armar"](lib):
+        for row in armadas:
             k = d["clave"](row)
             if k in claves: continue
             claves.add(k); nuevas.append(row)
@@ -135,7 +147,7 @@ def cargar_holistor(libs, conf, cfg, log=print, max_fila=40000):
                     r = ult + 1 + i
                     if not wb.formula(hoja, r, col):
                         wb.poner_formula(hoja, r, col, _trasladar(base, ult, r), fmt)
-        rep = len(d["armar"](lib)) - len(nuevas)
+        rep = len(armadas) - len(nuevas)
         log(f"  {hoja} (Holistor): {len(nuevas)} filas nuevas desde la fila {ult + 1}" + (f" ({rep} ya estaban)" if rep else ""))
         total += len(nuevas)
     wb.guardar()
