@@ -12,6 +12,7 @@ Cómo funciona:
    (excel/facturas_discriminadas, tfac_id 2 = ventas, 1 = compras).
 """
 import datetime, json, re, sys, calendar
+import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -85,6 +86,12 @@ def _abrir_sesion(p, perfil, headless, log):
     return ctx, page
 
 
+def parar_pedido():
+    """La app del estudio pide detener creando el archivo que indica CJG_PARAR: se corta entre un cliente y otro."""
+    p = os.environ.get("CJG_PARAR")
+    return bool(p) and os.path.exists(p)
+
+
 def descargar(cfg, desde, hasta, cuits=None, log=print, headless=True):
     """headless=True: el navegador trabaja oculto. Si no puede entrar solo (sin clave guardada,
     o Aconpy pide un paso extra), abre la ventana para que ingreses a mano."""
@@ -121,6 +128,9 @@ def descargar(cfg, desde, hasta, cuits=None, log=print, headless=True):
             raise RuntimeError(f"No encontré la lista de clientes en Aconpy. Guardé la página en {dbg} para revisarla.")
         log(f"Sesión OK. {len(ids)} clientes en Aconpy.")
         for cuit in cuits:
+            if parar_pedido():
+                log("Detenido: no se bajan los clientes que faltaban.")
+                break
             nombre = cfg["clientes"].get(cuit, {}).get("nombre", cuit)
             cid = ids.get(cuit)
             if not cid:

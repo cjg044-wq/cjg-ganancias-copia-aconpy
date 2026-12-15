@@ -52,3 +52,11 @@ Una sola vez, en la terminal de Windows (no desde una sesión de Claude):
 Pide el mail y la clave (la clave no se ve al escribir) y los guarda en el Administrador de credenciales
 de Windows como «EstudioCJG Aconpy». Desde ahí la descarga ingresa sola; si falla (clave cambiada o un paso
 extra), abre la ventana para ingresar a mano. Para borrarla: `python guardar_clave_aconpy.py --borrar`.
+
+## Desde la app del estudio
+
+En la app (Ganancias e IVA > **Actualizar desde Aconpy**) se elige el mes (o un rango), «Solo cargar» si los libros ya
+están bajados, y se actualizan todos los clientes, los elegidos o uno solo (también con el botón «Actualizar MM/AAAA» de
+la ficha de cada cliente). Corre este mismo `actualizar_ganancias.py` por detrás y muestra el avance; «Detener» deja el
+archivo `PARAR` en esta carpeta (variable `CJG_PARAR`) y la corrida corta entre un cliente y otro (lo que ya se bajó
+queda para «Solo cargar»).

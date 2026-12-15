@@ -8,6 +8,7 @@ Ejemplos:
     python actualizar_ganancias.py 202611 --cuit 20123456789
     python actualizar_ganancias.py --solo-cargar       -> no descarga, carga lo que haya en la carpeta
     python actualizar_ganancias.py 202611 --ver        -> muestra el navegador mientras descarga
+    (también se corre desde la app del estudio: Ganancias e IVA > Actualizar desde Aconpy)
 
 Todo corre por detrás: el navegador y Excel trabajan ocultos. Si un Excel ya está abierto,
 carga sobre ese mismo (sin cerrarlo) y no hace falta cerrarlo antes.
@@ -46,6 +47,9 @@ def main():
     if a.solo_cargar:
         from pathlib import Path
         archivos = sorted(str(p) for p in Path(cfg["carpeta_descargas"]).glob("LIBRO_IVA_DISCRIMINADO_*"))
+        if a.cuit:   # solo los clientes pedidos (el nombre del archivo lleva el CUIT)
+            archivos = [x for x in archivos if any(f"_{c}_" in Path(x).name for c in a.cuit)]
+        print(f"{len(archivos)} libro(s) en la carpeta de descargas.")
     print("== Cargando en los Excel ==")
     res = procesar(archivos, cfg)
     print("\nResumen:")

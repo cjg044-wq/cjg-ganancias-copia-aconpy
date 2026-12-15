@@ -290,6 +290,10 @@ def procesar(archivos, cfg, log=print, mover=True):
         por_cliente.setdefault(lib["cuit"], []).append(lib)
     resumen = []
     for cuit, libs in por_cliente.items():
+        _p = os.environ.get("CJG_PARAR")
+        if _p and os.path.exists(_p):
+            log("Detenido: los libros que faltaban quedan en la carpeta de descargas (se cargan con «Solo cargar»).")
+            break
         cli = cfg["clientes"].get(cuit)
         nombre = libs[0]["empresa"]
         if not cli:
