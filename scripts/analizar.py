@@ -81,6 +81,11 @@ if 'IVA-IIBB-CEI' in wb.sheetnames:
     print('   rótulos de farmacia en IVA:', farm, '(sacarlos si el cliente no es farmacia)')
 
 # vínculos externos y errores
+if 'IVA-IIBB-CEI' in wb.sheetnames:
+    _iv = wb['IVA-IIBB-CEI']; _std = {0.105, 0.21, 0.27, 0.0145, 5, 1, 0}
+    _fij = [(c.coordinate, c.value) for row in _iv.iter_rows() for c in row
+            if isinstance(c.value, (int, float)) and not isinstance(c.value, bool) and c.value not in _std]
+    print('Valores fijos en IVA-IIBB-CEI (revisar si son de otra planilla, ej. E84/F115/F145/F204/I209):', _fij[:20])
 print('Vínculos externos:', [posixpath.basename(l.file_link.Target).replace('%20', ' ') for l in wb._external_links if l.file_link])
 errs = collections.Counter()
 for ws in wv.worksheets:

@@ -23,7 +23,7 @@ def build(key):
     wb = openpyxl.load_workbook(SRC)
     wv = openpyxl.load_workbook(SRC, data_only=True)
     tpl = openpyxl.load_workbook(TEMPLATE)
-    log = []; warn = []
+    log = [tuple(x) for x in cfg.get('notas_leeme', [])]; warn = []
     CL = cfg['hoja']
     if cfg.get('renombrar_hoja'):
         new = cfg['renombrar_hoja']
@@ -254,7 +254,9 @@ def build(key):
 
     # ---------- 8. Resultado (nuevo, desde la hoja del cliente) ----------
     rs = f7 = None
-    if cfg.get('modo') == 'pj':
+    if cfg.get('modo') == 'pj' and cfg.get('sin_ddjj_pj'):
+        log.append(('DDJJ Ganancias PJ', f"No se agrega: el ejercicio cierra en {cfg.get('cierre', 'otro mes')} (la hoja calcula año calendario)."))
+    elif cfg.get('modo') == 'pj':
         pjs = wb.create_sheet('DDJJ Ganancias PJ', wb.sheetnames.index('IVA mensual') + 1)
         pj.build(pjs, wb, cfg, log)
     else:
@@ -299,7 +301,7 @@ def build(key):
             a = copy(ref.alignment); a.wrap_text = wrap; x.alignment = a
     hdr(lm, lm[2][:2])
     if rs is not None: hdr(rs, rs[2][:17])
-    if cfg.get('modo') == 'pj': pj.formato(wb['DDJJ Ganancias PJ'], hdr)
+    if 'DDJJ Ganancias PJ' in wb.sheetnames: pj.formato(wb['DDJJ Ganancias PJ'], hdr)
     for r in range(1, (f7.max_row + 1) if f7 is not None else 0):
         if isinstance(f7.cell(r, 1).value, str) and re.match(r'^\d\. ', f7.cell(r, 1).value):
             for x in f7[r][:4]:
@@ -326,6 +328,18 @@ def build(key):
             for r in range(1, ws.max_row + 1): ws.row_dimensions[r].height = 11.25
     wb.active = 0
     for ws in wb.worksheets: ws.sheet_view.tabSelected = (ws.title == 'LEEME')
+    # error de tipeo del modelo (bloque de mayo): K141 multiplicaba por 5141 en vez de $J$20
+    if 'IVA-IIBB-CEI' in wb.sheetnames:
+        iv = wb['IVA-IIBB-CEI']; fix = []
+        for row in iv.iter_rows(min_col=11, max_col=13):
+            for x in row:
+                if isinstance(x.value, str) and re.fullmatch(r'=\+E(\d+)\*E\$19\*5141', x.value):
+                    x.value = x.value.replace('*5141', '*$J$20'); fix.append(x.coordinate)
+        if fix and 'LEEME' in wb.sheetnames:
+            lm = wb['LEEME']; r = lm.max_row + 1
+            lm[f'A{r}'] = 'IVA-IIBB-CEI'; lm[f'A{r}'].font = BOLD
+            lm[f'B{r}'] = f"Corregido error de tipeo del modelo en el bloque de mayo ({', '.join(fix)}): multiplicaba por 5141 en vez de $J$20."
+            lm[f'B{r}'].alignment = Alignment(wrap_text=True, vertical='top'); lm.auto_filter.ref = f'A2:B{r}'
     wb.save(OUT)
     return log, warn, K
 

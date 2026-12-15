@@ -22,7 +22,7 @@ def _cpbte(tipo):
 
 
 def _txt(v):
-    """Texto de una celda; Excel (xlwings) devuelve los números como float (33708400659.0)."""
+    """Texto de una celda; Excel (xlwings) devuelve los números como float (30123456789.0)."""
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     return "" if v is None else str(v)
@@ -116,45 +116,49 @@ def cargar_holistor(libs, conf, cfg, log=print, max_fila=40000):
     excel = conf["excel"]
     log(f"  Backup: {backup(excel, cfg)}")
     wb = abrir(excel)
-    total = 0
-    for lib in libs:
-        d = DEF[lib["tipo"]]
-        hoja = conf.get(f"hoja_{lib['tipo']}", d["hoja"])
-        filas = wb.leer(hoja, d["fila1"], 1, max_fila - d["fila1"] + 1, d["ncols"])
-        ult = d["fila1"] - 1; claves = set(); ancho_pv = 5
-        col_nro = 3 if lib["tipo"] == "ventas" else 4
-        for i, row in enumerate(filas):
-            if any(v not in (None, "") for v in row[:5]):
-                ult = d["fila1"] + i
+    try:
+        total = 0
+        for lib in libs:
+            d = DEF[lib["tipo"]]
+            hoja = conf.get(f"hoja_{lib['tipo']}", d["hoja"])
+            filas = wb.leer(hoja, d["fila1"], 1, max_fila - d["fila1"] + 1, d["ncols"])
+            ult = d["fila1"] - 1; claves = set(); ancho_pv = 5
+            col_nro = 3 if lib["tipo"] == "ventas" else 4
+            for i, row in enumerate(filas):
+                if any(v not in (None, "") for v in row[:5]):
+                    ult = d["fila1"] + i
+                    k = d["clave"](row)
+                    if k: claves.add(k)
+                    dig = re.sub(r"\D", "", _txt(row[col_nro]))
+                    if len(dig) in (12, 13):      # mismo ancho de punto de venta que lo ya cargado (4 o 5 dígitos)
+                        ancho_pv = len(dig) - 8
+            armadas = d["armar"](lib, ancho_pv)
+            nuevas = []
+            for row in armadas:
                 k = d["clave"](row)
-                if k: claves.add(k)
-                dig = re.sub(r"\D", "", _txt(row[col_nro]))
-                if len(dig) in (12, 13):      # mismo ancho de punto de venta que lo ya cargado (4 o 5 dígitos)
-                    ancho_pv = len(dig) - 8
-        armadas = d["armar"](lib, ancho_pv)
-        nuevas = []
-        for row in armadas:
-            k = d["clave"](row)
-            if k in claves: continue
-            claves.add(k); nuevas.append(row)
-        if nuevas:
-            fmts = [wb.formato(hoja, ult, c) for c in range(1, d["ncols"] + 1)]
-            wb.escribir(hoja, ult + 1, 1, nuevas)
-            for i in range(len(nuevas)):
-                wb.poner_formato(hoja, ult + 1 + i, 1, d["ncols"], fmts)
-            # fórmulas auxiliares: si la fila nueva no tiene, se copia la de la última fila cargada
-            for col in d["formulas"]:
-                base = wb.formula(hoja, ult, col)
-                if not base and (lib["tipo"], col) in DEFECTO:
-                    base = DEFECTO[(lib["tipo"], col)].format(r=ult)
-                if not base: continue
-                fmt = wb.formato(hoja, ult, col)
+                if k in claves: continue
+                claves.add(k); nuevas.append(row)
+            if nuevas:
+                fmts = [wb.formato(hoja, ult, c) for c in range(1, d["ncols"] + 1)]
+                wb.escribir(hoja, ult + 1, 1, nuevas)
                 for i in range(len(nuevas)):
-                    r = ult + 1 + i
-                    if not wb.formula(hoja, r, col):
-                        wb.poner_formula(hoja, r, col, _trasladar(base, ult, r), fmt)
-        rep = len(armadas) - len(nuevas)
-        log(f"  {hoja} (Holistor): {len(nuevas)} filas nuevas desde la fila {ult + 1}" + (f" ({rep} ya estaban)" if rep else ""))
-        total += len(nuevas)
+                    wb.poner_formato(hoja, ult + 1 + i, 1, d["ncols"], fmts)
+                # fórmulas auxiliares: si la fila nueva no tiene, se copia la de la última fila cargada
+                for col in d["formulas"]:
+                    base = wb.formula(hoja, ult, col)
+                    if not base and (lib["tipo"], col) in DEFECTO:
+                        base = DEFECTO[(lib["tipo"], col)].format(r=ult)
+                    if not base: continue
+                    fmt = wb.formato(hoja, ult, col)
+                    for i in range(len(nuevas)):
+                        r = ult + 1 + i
+                        if not wb.formula(hoja, r, col):
+                            wb.poner_formula(hoja, r, col, _trasladar(base, ult, r), fmt)
+            rep = len(armadas) - len(nuevas)
+            log(f"  {hoja} (Holistor): {len(nuevas)} filas nuevas desde la fila {ult + 1}" + (f" ({rep} ya estaban)" if rep else ""))
+            total += len(nuevas)
+    except Exception:
+        wb.descartar()
+        raise
     wb.guardar()
     return total

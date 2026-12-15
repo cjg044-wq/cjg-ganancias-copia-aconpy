@@ -82,6 +82,9 @@ Los aportes previsionales (autónomos **o caja previsional privada/profesional**
    | `quitar_sueldos` | true si la hoja sueldos no corresponde |
    | `deduc_especial_propia` | true si se mantiene la propia |
    | `pagos` | `{anticipos, saldo_favor, fuente, nota_ant, nota_saldo}` |
+   | `sin_ddjj_pj`, `cierre` | Sociedades que no cierran el 31/12: no se agrega la hoja DDJJ Ganancias PJ (calcula año calendario); `cierre` es el mes, para el LEEME |
+   | `notas_leeme` | Filas extra para el LEEME, ej. `[["IVA-IIBB-CEI", "..."]]` |
+   | `src_cmp` | Archivo contra el que compara `verify.py`, si `src` es una copia preparada |
 
 5. **Armar y verificar.**
    ```
@@ -100,6 +103,10 @@ Los aportes previsionales (autónomos **o caja previsional privada/profesional**
    - Artefactos de LibreOffice que en Excel no pasan: fechas de texto (EOMONTH), o criterios texto vs. número (ej. reparto B/D con D7 vacío).
 
    Los demás errores nuevos hay que corregirlos.
+
+   **Sociedad sin Excel de IVA:** armar desde un modelo vacío (planilla de otra sociedad con Ventas/Compras, Clasif Prov y valores fijos limpios) y avisarlo en `notas_leeme`. En la automatización va sin bloque `holistor`.
+
+   **Valores de otra planilla:** `analizar.py` lista los valores fijos de IVA-IIBB-CEI. Hay modelos que traen copiados E84 y F204 (pisan las fórmulas), F115 y F145 (F931) e I209: consultar y, si corresponde, restaurar `=+E83*E79` y `=+F203*F199` y borrar el resto. El armado ya corrige solo el error de tipeo de K141 (mayo: `*5141` en vez de `*$J$20`).
 
    Para estructuras nuevas, adaptar `build_ph.py`, o `resultado2.py` / `pj.py` como modelo.
 

@@ -7,6 +7,10 @@ Ejemplos:
     python actualizar_ganancias.py 202611 202612       -> de noviembre a diciembre (un libro por mes)
     python actualizar_ganancias.py 202611 --cuit 20123456789
     python actualizar_ganancias.py --solo-cargar       -> no descarga, carga lo que haya en la carpeta
+    python actualizar_ganancias.py 202611 --ver        -> muestra el navegador mientras descarga
+
+Todo corre por detrás: el navegador y Excel trabajan ocultos. Si un Excel ya está abierto,
+carga sobre ese mismo (sin cerrarlo) y no hace falta cerrarlo antes.
 """
 import argparse, datetime
 from cargar_excel import cargar_config, procesar
@@ -28,6 +32,7 @@ def main():
     ap.add_argument("--cuit", action="append", help="solo este CUIT (se puede repetir)")
     ap.add_argument("--solo-cargar", action="store_true")
     ap.add_argument("--solo-descargar", action="store_true")
+    ap.add_argument("--ver", action="store_true", help="mostrar el navegador mientras descarga")
     a = ap.parse_args()
     cfg = cargar_config()
     archivos = []
@@ -35,7 +40,7 @@ def main():
         for mm in meses(a.desde, a.hasta or a.desde):
             d, h = periodo_mes(mm)
             print(f"== Descargando {d:%m/%Y} ==")
-            archivos += descargar(cfg, d, h, a.cuit)
+            archivos += descargar(cfg, d, h, a.cuit, headless=not a.ver)
     if a.solo_descargar:
         return
     if a.solo_cargar:

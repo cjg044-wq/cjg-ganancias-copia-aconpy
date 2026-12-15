@@ -65,24 +65,40 @@ def _logueado(page):
     return "app.aconpy.com" in page.url and page.evaluate("typeof token_admin !== 'undefined' && !!token_admin")
 
 
-def descargar(cfg, desde, hasta, cuits=None, log=print, headless=False):
+def _abrir_sesion(p, perfil, headless, log):
+    """Abre el navegador y deja la sesión iniciada. Devuelve (ctx, page) o None si en modo oculto no pudo entrar solo."""
+    ctx = p.chromium.launch_persistent_context(str(perfil), headless=headless, accept_downloads=True)
+    page = ctx.pages[0] if ctx.pages else ctx.new_page()
+    page.goto(f"{APP}/index.php?panel=usuario_contador_list&items_por_pagina=500")
+    if not _logueado(page):
+        if not _ingresar_solo(page, log):
+            if headless:
+                ctx.close()
+                return None
+            log("Iniciá sesión en Aconpy en la ventana que se abrió (tenés 5 minutos)...")
+            if "aconpy.com/clientes" not in page.url:
+                page.goto("https://www.aconpy.com/clientes")
+            page.wait_for_url(re.compile(r"app\.aconpy\.com"), timeout=300_000)
+        page.goto(f"{APP}/index.php?panel=usuario_contador_list&items_por_pagina=500")
+        if not _logueado(page):
+            raise RuntimeError("No se pudo confirmar la sesión de Aconpy.")
+    return ctx, page
+
+
+def descargar(cfg, desde, hasta, cuits=None, log=print, headless=True):
+    """headless=True: el navegador trabaja oculto. Si no puede entrar solo (sin clave guardada,
+    o Aconpy pide un paso extra), abre la ventana para que ingreses a mano."""
     destino = Path(cfg["carpeta_descargas"]); destino.mkdir(parents=True, exist_ok=True)
     perfil = Path(cfg["perfil_navegador"]); perfil.mkdir(parents=True, exist_ok=True)
     cuits = cuits or list(cfg["clientes"].keys())
     bajados = []
     with sync_playwright() as p:
-        ctx = p.chromium.launch_persistent_context(str(perfil), headless=headless, accept_downloads=True)
-        page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        page.goto(f"{APP}/index.php?panel=usuario_contador_list&items_por_pagina=500")
-        if not _logueado(page):
-            if not _ingresar_solo(page, log):
-                log("Iniciá sesión en Aconpy en la ventana que se abrió (tenés 5 minutos)...")
-                if "aconpy.com/clientes" not in page.url:
-                    page.goto("https://www.aconpy.com/clientes")
-                page.wait_for_url(re.compile(r"app\.aconpy\.com"), timeout=300_000)
-            page.goto(f"{APP}/index.php?panel=usuario_contador_list&items_por_pagina=500")
-            if not _logueado(page):
-                raise RuntimeError("No se pudo confirmar la sesión de Aconpy.")
+        ses = _abrir_sesion(p, perfil, headless, log) if headless else None
+        if ses is None:
+            if headless:
+                log("No pude entrar solo a Aconpy: abro la ventana para que ingreses.")
+            ses = _abrir_sesion(p, perfil, False, log)
+        ctx, page = ses
         token = page.evaluate("token_admin")
         try:
             page.wait_for_load_state("networkidle", timeout=30_000)

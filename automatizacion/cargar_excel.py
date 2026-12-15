@@ -84,7 +84,7 @@ def leer_libro(path):
 
 
 def _txt(v):
-    """Texto de una celda; Excel (xlwings) devuelve los números como float (33708400659.0)."""
+    """Texto de una celda; Excel (xlwings) devuelve los números como float (30123456789.0)."""
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     return "" if v is None else str(v)
@@ -134,6 +134,9 @@ class LibroOpenpyxl:
     def guardar(self):
         self.wb.save(self.path)
 
+    def descartar(self):
+        pass
+
 
 class LibroXlwings:
     def __init__(self, path):
@@ -146,8 +149,17 @@ class LibroXlwings:
                 if os.path.normcase(b.fullname) == os.path.normcase(self.path):
                     self.book = b
         self.abierto_por_mi = self.book is None
+        self.app = None
         if self.book is None:
-            self.book = xw.Book(self.path)
+            # Excel oculto: el archivo se abre, se carga y se guarda sin mostrarse
+            self.app = xw.App(visible=False, add_book=False)
+            self.app.display_alerts = False
+            self.app.screen_updating = False
+            try:
+                self.book = self.app.books.open(self.path, update_links=False)
+            except Exception:
+                self.app.quit()
+                raise
 
     def leer(self, hoja, fila, col, nfilas, ncols):
         sh = self.book.sheets[hoja]
@@ -184,9 +196,22 @@ class LibroXlwings:
             if fmts[j]: sh.range((fila, col + j)).number_format = fmts[j]
 
     def guardar(self):
-        self.book.save()
+        try:
+            self.book.save()
+        finally:
+            if self.abierto_por_mi:
+                self.book.close()
+                if self.app is not None:
+                    self.app.quit()
+
+    def descartar(self):
+        """Si algo falla, cierra el Excel oculto sin guardar (para que no quede abierto por detrás)."""
         if self.abierto_por_mi:
-            self.book.close()
+            try:
+                self.book.close()
+            finally:
+                if self.app is not None:
+                    self.app.quit()
 
 
 def abrir(path):
@@ -213,35 +238,39 @@ def cargar_libros(libros, excel, cfg, log=print, max_fila=MAX_FILA):
     b = backup(excel, cfg)
     log(f"  Backup: {b}")
     wb = abrir(excel)
-    total = 0
-    for lib in libros:
-        hoja, col = HOJA[lib["tipo"]]
-        ancho = NCOLS + (col - 1)
-        existentes = wb.leer(hoja, PRIMERA_FILA, 1, max_fila - PRIMERA_FILA + 1, ancho)
-        ult = PRIMERA_FILA - 1
-        claves = set()
-        for i, row in enumerate(existentes):
-            datos = row[col - 1:]
-            if datos[1] not in (None, ""):
-                ult = PRIMERA_FILA + i
-                claves.add(clave(datos[1], datos[2], datos[5]))
-        nuevas = []
-        mes = datetime.datetime(lib["desde"].year, lib["desde"].month, 1)
-        for r in lib["filas"]:
-            k = clave(r[1], r[2], r[5])
-            if k in claves:
-                continue
-            claves.add(k)
-            nuevas.append(([mes] if col == 2 else []) + r)
-        if ult + len(nuevas) > max_fila:
-            raise RuntimeError(f"{hoja}: no entran {len(nuevas)} filas (las fórmulas llegan a la fila {max_fila}). "
-                               "Extender las fórmulas de la hoja y subir 'filas_aconpy' del cliente en config.json.")
-        if nuevas:
-            wb.escribir(hoja, ult + 1, 1, nuevas, formato_col={0} if col == 2 else None)
-        repetidas = len(lib["filas"]) - len(nuevas)
-        log(f"  {hoja}: {len(nuevas)} comprobantes nuevos desde la fila {ult + 1}"
-            + (f" ({repetidas} ya estaban cargados, se saltearon)" if repetidas else ""))
-        total += len(nuevas)
+    try:
+        total = 0
+        for lib in libros:
+            hoja, col = HOJA[lib["tipo"]]
+            ancho = NCOLS + (col - 1)
+            existentes = wb.leer(hoja, PRIMERA_FILA, 1, max_fila - PRIMERA_FILA + 1, ancho)
+            ult = PRIMERA_FILA - 1
+            claves = set()
+            for i, row in enumerate(existentes):
+                datos = row[col - 1:]
+                if datos[1] not in (None, ""):
+                    ult = PRIMERA_FILA + i
+                    claves.add(clave(datos[1], datos[2], datos[5]))
+            nuevas = []
+            mes = datetime.datetime(lib["desde"].year, lib["desde"].month, 1)
+            for r in lib["filas"]:
+                k = clave(r[1], r[2], r[5])
+                if k in claves:
+                    continue
+                claves.add(k)
+                nuevas.append(([mes] if col == 2 else []) + r)
+            if ult + len(nuevas) > max_fila:
+                raise RuntimeError(f"{hoja}: no entran {len(nuevas)} filas (las fórmulas llegan a la fila {max_fila}). "
+                                   "Extender las fórmulas de la hoja y subir 'filas_aconpy' del cliente en config.json.")
+            if nuevas:
+                wb.escribir(hoja, ult + 1, 1, nuevas, formato_col={0} if col == 2 else None)
+            repetidas = len(lib["filas"]) - len(nuevas)
+            log(f"  {hoja}: {len(nuevas)} comprobantes nuevos desde la fila {ult + 1}"
+                + (f" ({repetidas} ya estaban cargados, se saltearon)" if repetidas else ""))
+            total += len(nuevas)
+    except Exception:
+        wb.descartar()
+        raise
     wb.guardar()
     return total
 

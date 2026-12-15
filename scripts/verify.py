@@ -5,7 +5,7 @@ out=CFG['out']; rc=os.path.join(os.path.dirname(CFG['out']),'rc_'+key+'.xlsx')
 shutil.copy(out, rc)
 r=subprocess.run([sys.executable,RECALC,rc,'600'],capture_output=True,text=True)
 res=json.loads(r.stdout[r.stdout.index('{'):])
-o0=openpyxl.load_workbook(CFG['src'],data_only=True)
+o0=openpyxl.load_workbook(CFG.get('src_cmp',CFG['src']),data_only=True)
 ren={'Ventas Hol':'Ventas','Compras Hol':'Compras',CFG.get('renombrar_hoja','~'):CFG['hoja']}
 newerr=[]
 for k,vv in res.get('error_summary',{}).items():
@@ -14,7 +14,7 @@ for k,vv in res.get('error_summary',{}).items():
         ov=o0[so][a].value if so in o0.sheetnames else None
         if not (isinstance(ov,str) and ov.startswith('#')): newerr.append((loc,k))
 print('recalc',res.get('status'),'total',res.get('total_errors'),'NUEVOS:',len(newerr),newerr[:20])
-o=openpyxl.load_workbook(CFG['src'],data_only=True); n=openpyxl.load_workbook(rc,data_only=True)
+o=openpyxl.load_workbook(CFG.get('src_cmp',CFG['src']),data_only=True); n=openpyxl.load_workbook(rc,data_only=True)
 CL=CFG.get('renombrar_hoja',CFG['hoja'])
 def cmp(so,sn,rows,cols,tol=1):
     d=[]
@@ -30,12 +30,13 @@ d=[] if CFG.get('modo')=='pj' else cmp(CFG['hoja'],CL,range(57,200),range(2,20))
 d=cmp('IVA-IIBB-CEI','IVA-IIBB-CEI',range(1,372),range(1,21)); print('IVA diffs',len(d),d[:30])
 if 'RESULTADO 2' in o.sheetnames:
     d=cmp('RESULTADO 2','RESULTADO 2',range(1,100),range(2,20)); print('RESULTADO 2 diffs',len(d),d[:25])
-if CFG.get('modo')=='pj':
+if CFG.get('modo')=='pj' and 'DDJJ Ganancias PJ' in n.sheetnames:
     p=n['DDJJ Ganancias PJ']
     for row in p.iter_rows(min_col=1,max_col=1):
         a=row[0]
         if isinstance(a.value,str) and p.cell(a.row,16).value not in (None,''): print('  PJ',a.value[:50],p.cell(a.row,16).value)
     rs=None
+elif CFG.get('modo')=='pj': rs=None
 else:
   rs=n['Resultado']
 for row in (rs.iter_rows() if rs is not None else []):
