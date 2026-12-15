@@ -180,20 +180,8 @@ def build(key):
     log.append(('Hojas Aconpy', f'"Ventas Aconpy" y "Compras Aconpy" (vacías, preparadas para {max(cap,1500):,} comprobantes). Se pega el Libro IVA discriminado desde la fila 3 '
                 '(solo comprobantes). En Compras la col. A es el mes contable (vacía = mes de la fecha). Columnas auxiliares ocultas, controles en rojo y contador de errores en la fila 1.'))
 
-    iv = wb['IVA-IIBB-CEI']
-    for colx, val in (cfg.get('iva_pv') or {}).items():
-        iv[f'{colx}8'] = val; ndup = 0
-        for row in iv.iter_rows():
-            for cell in row:
-                f = cell.value
-                if not (is_formula(f) and "'IVA-IIBB-CEI'!$E$8" in f and f"${colx}$8" not in f): continue
-                new = f
-                for j, k in reversed(calls(f)):
-                    s_ = f[j:k]
-                    if "'IVA-IIBB-CEI'!$E$8" in s_:
-                        new = new[:j] + s_ + '+' + s_.replace("'IVA-IIBB-CEI'!$E$8", f"'IVA-IIBB-CEI'!${colx}$8") + new[k:]
-                if new != f: cell.value = new; ndup += 1
-        log.append(('IVA-IIBB-CEI', f'Punto de venta {val} agregado (celda {colx}8) y sumado en {ndup} fórmulas de los 12 bloques: antes esas facturas entraban porque el PV estaba cargado fijo como 4.'))
+    if cfg.get('iva_pv'):
+        warn.append('iva_pv ya no se usa: desde el 15/12/2026 las ventas se suman sin filtrar por punto de venta.')
     # ---------- 6. traducción de fórmulas (Holistor + Aconpy) ----------
     nt = 0
     skip = {'Ventas', 'Compras', 'Ventas Aconpy', 'Compras Aconpy', 'Resultado'}
@@ -237,10 +225,11 @@ def build(key):
             x = ivm[f'{colx}{rr}']
             if is_formula(x.value): x.value = x.value.replace(',"B",', ',"<>A",')
     ivm['E1'] = iv['E8'].value; ivm['F1'] = iv['F8'].value; ivm['J1'] = iv['J8'].value if iv['J8'].value is not None else 0
-    if "$Q:$Q" not in str(iv['E13'].value) and "$AM:$AM" not in str(iv['E13'].value):
-        ivm['E1'] = '<>0'; ivm['F1'] = 0; ivm['J1'] = '<>0'
-        ivm['C1'] = 'Ptos. vta.: todos ("<>0")'
-        log.append(('IVA mensual', 'En IVA-IIBB-CEI las ventas no se filtran por punto de venta, así que en IVA mensual se toman todos (E1 y J1 = "<>0").'))
+    # sin filtro por punto de venta (15/12/2026): las celdas de punto de venta quedan solo como dato
+    npv = quitar_filtro_pv(iv) + quitar_filtro_pv(ivm)
+    if npv:
+        log.append(('IVA mensual / IVA-IIBB-CEI', f'Se quitó el filtro por punto de venta ({npv} fórmulas): suman las ventas de todos los puntos de venta '
+                    'del mes (gravado = neto, exento = op. exentas). Las celdas de punto de venta (IVA-IIBB-CEI E8/F8/J8, IVA mensual E1/F1/J1) quedan solo como dato.'))
     ivv = wv['IVA-IIBB-CEI']
     for b in range(12):
         x = iv[f'E{25+30*b}'].value
@@ -248,8 +237,8 @@ def build(key):
             mm = re.match(r'=\+?([\d.]+)\*', x)
             x = float(mm.group(1)) if mm else ivv[f'E{25+30*b}'].value
         ivm[f'X{5+b}'] = x if isinstance(x, (int, float)) else None
-    log.append(('IVA mensual', 'Liquidación de IVA resumida: una fila por mes, mismos cálculos que IVA-IIBB-CEI (débito por punto de venta, crédito por categoría y alícuota, '
-                'prorrata por ventas exentas, contribuciones F931). Parámetros en la fila 1 (puntos de venta tomados del bloque de enero). '
+    log.append(('IVA mensual', 'Liquidación de IVA resumida: una fila por mes, mismos cálculos que IVA-IIBB-CEI (débito de todos los puntos de venta, crédito por categoría y alícuota, '
+                'prorrata por ventas exentas, contribuciones F931). Parámetros en la fila 1 (los puntos de venta son solo dato). '
                 'Los ajustes cargados a mano dentro de cada bloque de IVA-IIBB-CEI no están en esta hoja.'))
 
     # ---------- 8. Resultado (nuevo, desde la hoja del cliente) ----------

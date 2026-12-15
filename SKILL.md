@@ -37,6 +37,8 @@ Es el proceso que se aplicó en dic-2026 a los clientes de Ganancias persona hum
 | DDJJ Ganancias PJ | Solo sociedades: resultado desde IVA y Clasif Prov, ajustes impositivos, escala art. 73, anticipos (25% + 9 × 8,33%) |
 | LEEME | Detalle de cada cambio |
 
+**Ventas sin filtro por punto de venta** (decidido por Cristian el 15/12/2026): IVA-IIBB-CEI e IVA mensual suman las ventas de todos los puntos de venta del mes (gravado = neto, exento = op. exentas). El filtro del modelo no clasificaba nada y dejaba afuera los puntos de venta nuevos. Lo hace `quitar_filtro_pv` (common.py); las celdas de punto de venta quedan solo como dato. Por eso, si el original filtraba un punto de venta, `verify.py` puede mostrar diferencias en el débito de IVA: son correctas.
+
 Los aportes previsionales (autónomos **o caja previsional privada/profesional**) se cargan en un solo lugar:
 - Estructura estándar: D. Generales filas 8-11 → Ganancias col. N.
 - Estructura `resultado2`: RESULTADO 2 col. O.
@@ -62,7 +64,7 @@ Los aportes previsionales (autónomos **o caja previsional privada/profesional**
    - Si es farmacia: el prorrateo queda en el IVA mensual; si no lo es, se sacan los rótulos de farmacia.
    - Deducción especial propia (ej. `=D84`, cuarta categoría): ¿se mantiene?
    - Hoja "sueldos": ¿tiene cuarta categoría de verdad?
-   - PV cargados fijo que no coinciden con el número: ¿se corrigen (`pv_fix`, y `iva_pv` si el IVA filtra por PV)?
+   - PV cargados fijo que no coinciden con el número: ¿se corrigen (`pv_fix`)? Es solo para que la col. Q quede prolija: los resúmenes ya no filtran por punto de venta.
    - Textos dentro de rangos que se suman (dan #VALOR): ¿se pasan a comentario (`nota_a_comentario`)?
    - Anticipos y saldo a favor: leer el F.711 o F.2711 del año anterior en `GANANCIAS\<año-1>`. El PDF tiene la fuente codificada: pasarlo a imagen con `pdftoppm -r 150` y leerlo.
 
@@ -77,7 +79,7 @@ Los aportes previsionales (autónomos **o caja previsional privada/profesional**
    | `nombre_fix`, `cuit_fix`, `anio_fix` | Correcciones de Datos |
    | `farmacia` | true/false |
    | `filas_aconpy` | 1500; 6000 en farmacias |
-   | `pv_fix`, `iva_pv` | Corrección de punto de venta, ej. `{"F": 6}` |
+   | `pv_fix` | Corrección del punto de venta de Ventas col. Q (solo dato) |
    | `nota_a_comentario` | ej. `{"Otros Gastos!F34": "motivo"}` |
    | `quitar_sueldos` | true si la hoja sueldos no corresponde |
    | `deduc_especial_propia` | true si se mantiene la propia |

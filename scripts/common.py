@@ -236,3 +236,52 @@ def datos_2026(d, nombre=None, cuit=None, anio=None):
         for col in 'BD': d[f'{col}{r}'].number_format = '#,##0.00'
     d.column_dimensions['A'].width = 52; d.column_dimensions['E'].width = 48
     for col in 'GHIK': d.column_dimensions[col].width = 16
+
+# ---------- ventas sin filtro por punto de venta (15/12/2026, decidido por Cristian) ----------
+# El modelo filtraba las ventas por punto de venta (IVA-IIBB-CEI E8/F8/J8 → 'Ventas Hol'!Q / 'Ventas Aconpy'!AM). No
+# clasificaba nada (gravado = neto, exento = op. exentas, por columna) y dejaba afuera los puntos de venta nuevos.
+# Se quita el criterio y, si quedan sumandos repetidos (uno por cada punto de venta), se deja uno solo.
+_PV_CRIT = re.compile(r",'?Ventas( Hol)?'?!\$?Q:\$?Q,[^,()]+|,'Ventas Aconpy'!\$?AM:\$?AM,[^,()]+")
+
+
+def _sumandos(expr):
+    out, d, q, cur = [], 0, False, ''
+    for ch in expr:
+        if ch == "'": q = not q
+        if not q:
+            if ch == '(': d += 1
+            elif ch == ')': d -= 1
+            elif ch == '+' and d == 0:
+                out.append(cur); cur = ''; continue
+        cur += ch
+    out.append(cur)
+    return out
+
+
+def sin_filtro_pv(f):
+    """Fórmula sin el criterio de punto de venta (y sin sumandos repetidos). Igual si no lo tenía."""
+    if not is_formula(f):
+        return f
+    s2 = _PV_CRIT.sub('', f[1:])
+    if s2 == f[1:]:
+        return f
+    ts = _sumandos(s2)
+    lead = ts[0] == ''
+    vistos, res = set(), []
+    for t in ts:
+        k = t.strip()
+        if not k or k in vistos: continue
+        vistos.add(k); res.append(t)
+    return '=' + ('+' if lead else '') + '+'.join(res)
+
+
+def quitar_filtro_pv(ws):
+    """Aplica sin_filtro_pv a toda la hoja. Devuelve cuántas fórmulas cambió."""
+    n = 0
+    for row in ws.iter_rows():
+        for c in row:
+            v = c.value
+            if is_formula(v):
+                nv = sin_filtro_pv(v)
+                if nv != v: c.value = nv; n += 1
+    return n

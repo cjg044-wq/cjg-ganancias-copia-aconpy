@@ -76,7 +76,7 @@ if 'Compras' in wb.sheetnames:
 if 'IVA-IIBB-CEI' in wb.sheetnames:
     iv = wb['IVA-IIBB-CEI']
     e13 = str(iv['E13'].value)
-    print('IVA: PV E8/F8/J8 =', iv['E8'].value, iv['F8'].value, iv['J8'].value, '| filtra por PV:', ('$Q:$Q' in e13), '| usa F8:', ('F$8' in e13 or 'F8' in e13))
+    print('IVA: PV E8/F8/J8 =', iv['E8'].value, iv['F8'].value, iv['J8'].value, '| filtra por PV (se quita al armar la copia):', ('$Q:$Q' in e13), '| usa F8:', ('F$8' in e13 or 'F8' in e13))
     farm = any(isinstance(iv[f'J{7+30*b}'].value, str) and re.search('medicam|farmac', iv[f'J{7+30*b}'].value, re.I) for b in range(12))
     print('   rótulos de farmacia en IVA:', farm, '(sacarlos si el cliente no es farmacia)')
 
