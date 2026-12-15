@@ -234,6 +234,8 @@ def backup(excel, cfg):
 
 
 def cargar_libros(libros, excel, cfg, log=print, max_fila=MAX_FILA):
+    """max_fila: número, o {"ventas": n, "compras": n} si cada hoja tiene distinta capacidad."""
+    capacidad = max_fila
     """Carga uno o varios libros (ya leídos) del MISMO cliente en su Excel."""
     b = backup(excel, cfg)
     log(f"  Backup: {b}")
@@ -243,6 +245,7 @@ def cargar_libros(libros, excel, cfg, log=print, max_fila=MAX_FILA):
         for lib in libros:
             hoja, col = HOJA[lib["tipo"]]
             ancho = NCOLS + (col - 1)
+            max_fila = capacidad.get(lib["tipo"], MAX_FILA) if isinstance(capacidad, dict) else capacidad
             existentes = wb.leer(hoja, PRIMERA_FILA, 1, max_fila - PRIMERA_FILA + 1, ancho)
             ult = PRIMERA_FILA - 1
             claves = set()
