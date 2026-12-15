@@ -22,7 +22,7 @@ def _cpbte(tipo):
 
 
 def _txt(v):
-    """Texto de una celda; Excel (xlwings) devuelve los números como float (30123456789.0)."""
+    """Texto de una celda; Excel (xlwings) devuelve los números como float (33708400659.0)."""
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     return "" if v is None else str(v)
@@ -86,10 +86,14 @@ def _pv_nro(txt):
     return int(d[:-8]), int(d[-8:])
 
 
-def _clave_v(row):   # (cpbte, letra, pv, nro)
+def _fecha_txt(v):
+    return v.strftime("%d/%m/%Y") if hasattr(v, "strftime") else str(v or "").strip().lstrip("'")
+
+
+def _clave_v(row):   # (cpbte, letra, pv, nro, fecha): hay numeraciones de controlador fiscal que se repiten
     p = _pv_nro(row[3])
     if not p or not row[1]: return None
-    return (str(row[1]).strip().upper(), str(row[2]).strip().upper()) + p
+    return (str(row[1]).strip().upper(), str(row[2]).strip().upper()) + p + (_fecha_txt(row[0]),)
 
 
 def _clave_c(row):   # (pv, nro, cuit, alícuota)
