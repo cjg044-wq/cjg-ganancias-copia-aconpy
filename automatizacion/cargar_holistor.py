@@ -22,7 +22,7 @@ def _cpbte(tipo):
 
 
 def _txt(v):
-    """Texto de una celda; Excel (xlwings) devuelve los números como float (33708400659.0)."""
+    """Texto de una celda; Excel (xlwings) devuelve los números como float (30123456789.0)."""
     if isinstance(v, float) and v.is_integer():
         v = int(v)
     return "" if v is None else str(v)
