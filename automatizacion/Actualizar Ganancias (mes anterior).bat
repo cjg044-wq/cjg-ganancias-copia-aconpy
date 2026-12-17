@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-python actualizar_ganancias.py %*
+"%LOCALAPPDATA%\EstudioCJG\venv\Scripts\python.exe" actualizar_ganancias.py %*
 pause

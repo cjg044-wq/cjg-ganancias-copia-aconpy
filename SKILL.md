@@ -1,5 +1,5 @@
 ---
-name: cjg-ganancias-copia-aconpy
+name: "cjg-ganancias-copia-aconpy"
 description: Arma la copia ACONPY de un Excel de Ganancias persona humana o de liquidación de IVA de sociedad del estudio (hojas Aconpy, hoja Ganancias, Resultado, F711, IVA mensual, DDJJ PJ) y la suma a la automatización aconpy_ganancias. Usar con /cjg-ganancias-copia-aconpy o al pedir la copia Aconpy de un cliente.
 ---
 
@@ -11,6 +11,7 @@ Es el proceso que se aplicó en dic-2026 a los clientes de Ganancias persona hum
 ## Reglas de Cristian (siempre)
 
 - **Nunca modificar el original.** Se crea `<nombre> - ACONPY.xlsx` en la misma carpeta del cliente.
+- **Una vez armada la copia, todo cambio va a los dos Excel** (ACTUAL y ACONPY): comprobantes, clasificación de proveedores y PERSONALES, con la misma categoría en ambos. Si el cliente no tiene ACTUAL, avisarlo.
 - **Ante cualquier duda, consultar antes de aplicar.** Primero diagnóstico y preguntas, después el armado.
 - No pedir ni guardar la contraseña de Aconpy.
 - La hoja de liquidación se llama siempre **Ganancias** (antes tenía el apellido).
@@ -121,8 +122,19 @@ Los aportes previsionales (autónomos **o caja previsional privada/profesional**
     "filas_aconpy": 6000}
    ```
    `filas_aconpy` solo en farmacias. Actualizar la tabla del LEEME.md de esa carpeta.
+   Con eso el cliente aparece solo en la app del estudio (Ganancias e IVA), que lee ese mismo config.json.
 
-8. **Informar a Cristian** el resultado por cliente:
+   **Cliente nuevo sin Excel previo (sociedades):** confirmar el CUIT en la constancia de ARCA o en Aconpy antes de armar (el que pasa Cristian puede ser de otro cliente). Armar desde `MODELO_VACIO` con `build_ph.py` (modo `pj`, DDJJ PJ si corresponde, preguntar el mes de cierre), guardar en `<CLIENTE>\DDJJ\<año>\<CLIENTE> LIQUIDACION IVA <año> - ACONPY.xlsx` y agregarlo al config sin bloque `holistor`.
+
+   El config.json real tiene CUITs y nombres de clientes: nunca subirlo al repo público (en el código del repo usar CUITs de ejemplo 20123456789 / 30123456789).
+
+   La hoja **PERSONALES** (proveedores clasificados PERSONALES o NO CORRESPONDE en Clasif Prov) la crea sola la automatización, en los dos Excel, la primera vez que hace falta: no hay que armarla a mano.
+
+   Antes de cambiar el código de la automatización, traer la versión del Drive: es la que está en uso.
+
+8. **Después de la primera carga desde Aconpy:** controlar que el Excel cruce con los Libros IVA (skill /cjg-control-iva-aconpy) y clasificar los proveedores nuevos (/cjg-clasificar-proveedores).
+
+9. **Informar a Cristian** el resultado por cliente:
    - Impuesto antes y después, y el motivo.
    - Puntos para revisar (cargas de familia, aportes del año, anticipos, saldo compensado).
    - Que cada archivo tiene la hoja LEEME.

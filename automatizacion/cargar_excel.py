@@ -74,6 +74,8 @@ def leer_libro(path):
             continue
         row = list(row)
         row[0] = _fecha(row[0])
+        if re.fullmatch(r"[A-Za-z]{2}", str(row[1]).strip()):   # «Otros comprobantes» viene sin letra (OC): sin esto la C se tomaría como letra C
+            row[1] = str(row[1]).strip().upper() + " A"
         filas.append(row)
     return {
         "tipo": tipo,
