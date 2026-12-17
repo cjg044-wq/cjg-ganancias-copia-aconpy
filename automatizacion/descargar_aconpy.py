@@ -92,6 +92,26 @@ def parar_pedido():
     return bool(p) and os.path.exists(p)
 
 
+def ids_clientes(page):
+    """{CUIT: id interno de Aconpy} de la pantalla «Mis clientes» (donde queda la página al abrir la sesión)."""
+    try:
+        page.wait_for_load_state("networkidle", timeout=30_000)
+        page.wait_for_selector('[id^="tr_"]', timeout=30_000)
+    except Exception:
+        pass
+    # cada fila de "Mis clientes" tiene id tr_<id interno>; el CUIT se busca en el texto de la fila
+    pares = page.evaluate(
+        """[...document.querySelectorAll('[id^="tr_"]')].map(r => {
+               const t = (r.innerText || '').replace(/(\\d)[-.](?=\\d)/g, '$1');
+               const m = t.match(/\\b(\\d{11})\\b/);
+               return m ? [m[1], r.id.slice(3)] : null;
+           }).filter(Boolean)""")
+    ids = {}
+    for c, i in pares:
+        ids.setdefault(c, i)
+    return ids
+
+
 def descargar(cfg, desde, hasta, cuits=None, log=print, headless=True):
     """headless=True: el navegador trabaja oculto. Si no puede entrar solo (sin clave guardada,
     o Aconpy pide un paso extra), abre la ventana para que ingreses a mano."""
@@ -107,21 +127,7 @@ def descargar(cfg, desde, hasta, cuits=None, log=print, headless=True):
             ses = _abrir_sesion(p, perfil, False, log)
         ctx, page = ses
         token = page.evaluate("token_admin")
-        try:
-            page.wait_for_load_state("networkidle", timeout=30_000)
-            page.wait_for_selector('[id^="tr_"]', timeout=30_000)
-        except Exception:
-            pass
-        # cada fila de "Mis clientes" tiene id tr_<id interno>; el CUIT se busca en el texto de la fila
-        pares = page.evaluate(
-            """[...document.querySelectorAll('[id^="tr_"]')].map(r => {
-                   const t = (r.innerText || '').replace(/(\\d)[-.](?=\\d)/g, '$1');
-                   const m = t.match(/\\b(\\d{11})\\b/);
-                   return m ? [m[1], r.id.slice(3)] : null;
-               }).filter(Boolean)""")
-        ids = {}
-        for c, i in pares:
-            ids.setdefault(c, i)
+        ids = ids_clientes(page)
         if not ids:
             dbg = destino / "aconpy_mis_clientes_debug.html"
             dbg.write_text(page.content(), encoding="utf-8")

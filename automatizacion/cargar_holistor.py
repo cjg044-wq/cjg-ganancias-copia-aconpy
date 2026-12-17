@@ -11,6 +11,7 @@ Las columnas con f√≥rmulas (Ventas P:Q, Compras Q:X) se completan copiando la f√
 """
 import re, datetime
 from cargar_excel import abrir, backup
+import personales as PS
 
 CPBTE = {"FC": "FACTURA", "NC": "N/C.", "ND": "N/D."}
 FMT_FILA = None
@@ -116,12 +117,26 @@ def _trasladar(f, de, a):
     return re.sub(r"(?<![A-Za-z0-9_$])(\$?[A-Z]{1,3})" + str(de) + r"(?!\d)", lambda m: m.group(1) + str(a), f)
 
 
-def cargar_holistor(libs, conf, cfg, log=print, max_fila=40000):
+def cargar_holistor(libs, conf, cfg, log=print, max_fila=40000, personales=None):
     excel = conf["excel"]
     log(f"  Backup: {backup(excel, cfg)}")
     wb = abrir(excel)
     try:
         total = 0
+        pers = {**(personales or {}), **PS.clasif(wb)}
+        a_personales = []
+        hoja_c = conf.get("hoja_compras", "Compras")
+        compras = [l for l in libs if l["tipo"] == "compras"]
+        if pers and compras:
+            sacadas = PS.sacar_filas(wb, hoja_c, 6, 15, 5, 4, 12000, pers, aux=15)
+            a_personales += [(r, hoja_c) for r in PS.de_holistor(sacadas)]
+            if a_personales:
+                log(f"  {len(a_personales)} compra(s) pasan de {hoja_c} a {PS.HOJA}")
+            for lib in compras:
+                mes = datetime.datetime(lib["desde"].year, lib["desde"].month, 1)
+                a_personales += [([mes] + list(r), "Libro Aconpy") for r in lib["filas"] if PS.nombre_norm(r[3]) in pers]
+            libs = [dict(l, filas=[r for r in l["filas"] if PS.nombre_norm(r[3]) not in pers]) if l["tipo"] == "compras" else l
+                    for l in libs]
         for lib in libs:
             d = DEF[lib["tipo"]]
             hoja = conf.get(f"hoja_{lib['tipo']}", d["hoja"])
@@ -161,6 +176,7 @@ def cargar_holistor(libs, conf, cfg, log=print, max_fila=40000):
             rep = len(armadas) - len(nuevas)
             log(f"  {hoja} (Holistor): {len(nuevas)} filas nuevas desde la fila {ult + 1}" + (f" ({rep} ya estaban)" if rep else ""))
             total += len(nuevas)
+        PS.guardar_hoja(wb, a_personales, [*compras], pers, hoja_c, log)
     except Exception:
         wb.descartar()
         raise
